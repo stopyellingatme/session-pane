@@ -37,11 +37,22 @@ declare module 'claude-code' {
     isAborted: boolean
   }
 
+  // A Codex lane the orchestrate skill dispatches, read from the command that
+  // started it. A field the command does not spell is null.
+  type SessionPaneLane = {
+    unit: string
+    model: string | null
+    effort: string | null
+    runDir: string | null
+    logFile: string | null
+  }
+
   // A command Claude started in the background (Bash run_in_background, Ctrl+B
   // or Monitor), followed until its notification says it ended
   type SessionPaneShell = {
     id: string
-    kind: 'shell' | 'monitor'
+    // 'subagent' is one the engine's agent list does not name, seen in the turn-end list
+    kind: 'shell' | 'monitor' | 'workflow' | 'subagent'
     label: string
     command: string | null
     toolUseId: string | null
@@ -51,7 +62,55 @@ declare module 'claude-code' {
     endedAt: number | null
     status: 'running' | 'completed' | 'failed' | 'killed'
     lastLine: string | null
+    // From the ended task's notification, when it names one
+    exitCode: number | null
+    // The last few lines of output, the latest last
+    tail: string[]
+    lane: SessionPaneLane | null
   }
+
+  // A subagent, kept by the pane after the engine drops it
+  type SessionPaneAgent = {
+    id: string
+    type: string
+    description: string
+    name: string | null
+    // The latest progress summary, when it differs from the description
+    label: string | null
+    status: string
+    startedAt: number
+    endedAt: number | null
+    model: string | null
+    tokens: number
+    costUsd: number | null
+    cwd: string | null
+    parentId: string | null
+    // The first sentence of the agent's last message, once it stopped
+    lastText: string | null
+  }
+
+  type SessionPaneSection = 'session' | 'usage' | 'fleet' | 'tasks' | 'prs' | 'activity' | 'timeline'
+
+  // What the person chose to see: sections in full or compact form, the runner
+  // whose detail is open, and when they last acknowledged failed runners
+  type SessionPaneView = {
+    // The shape of the record: one of an older version gives way to the defaults
+    version: number
+    full: Record<SessionPaneSection, boolean>
+    openRunner: string | null
+    ackAt: number
+  }
+
+  // Something Claude waits on the person for
+  type SessionPaneWait = {
+    kind: 'plan' | 'question' | 'permission'
+    tool: string | null
+    since: number
+  }
+
+  // A subagent turn that runs now. The engine's agent list does not name the
+  // agents of a workflow, so their turns are the one sign of them.
+  type SessionPaneLiveTurn = { id: string; startedAt: number; at: number; text: string }
 
   interface PluginState {
     'session-pane': {
@@ -62,7 +121,7 @@ declare module 'claude-code' {
       files: { path: string; edits: number }[]
       commands: { id: string; command: string; description?: string | null; status: 'running' | 'background' | 'ok' | 'failed' }[]
       shells: SessionPaneShell[]
-      agents: { id: string; type: string; description: string; status: string }[]
+      agents: SessionPaneAgent[]
       pr: SessionPanePr
       createdPrs: { number: number; url: string }[]
       tasks: {
@@ -85,7 +144,22 @@ declare module 'claude-code' {
       action: string | null
       timeline: SessionPaneTurnRecord[]
       startedAt: number | null
-      totals: { turns: number; edits: number; commands: number; failed: number; subagents: number }
+      totals: {
+        turns: number
+        edits: number
+        commands: number
+        failed: number
+        subagents: number
+        // Runners that ended, counted once each, as the kept records are capped
+        runnersDone: number
+        runnersFailed: number
+      }
+      view: SessionPaneView
+      waiting: SessionPaneWait | null
+      // The latest command that failed, as the pane names it
+      lastFailure: { text: string; at: number } | null
+      // Subagent turns in flight, from the turn events. `at` is the latest sign of life.
+      liveTurns: SessionPaneLiveTurn[]
     }
   }
 }

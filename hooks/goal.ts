@@ -17,6 +17,34 @@ export const NO_PROMPT = 'Continued without a new prompt'
 // the goal the session already has
 const ACK = /^(yes|yeah|yep|yup|no|nope|ok|okay|k|sure|go|go ahead|do it|continue|proceed|carry on|sounds good|looks good|lgtm|great|thanks|thank you|perfect|cool|nice|good|right|correct|agreed|approved?)\b[\s\S]{0,40}$/i
 
+// The frame the workflow harness puts in front of the task of each subagent it
+// starts. The task text follows the frame, indented.
+const WORKFLOW_FRAME = /^\s*\[Workflow harness[^\]]*\][\s\S]*?The computed task text follows:[ \t]*\n?/
+const FRAME_LINE = /^\s*\[Workflow harness[^\]]*\][^\n]*\n?/
+// A bracketed notice that the harness or the system writes, as in
+// `[Cross-session idle notice] ...`. The text alone cannot show who wrote it,
+// so only a tag that names itself a notice counts: its last word is notice,
+// notification or reminder, or the tag is `[System]` or `[Harness]` alone. A
+// tag a person types about a subject, as in `[System design]` or
+// `[Notification bug]`, is a request.
+const NOTICE = /^\s*\[(?:[^\]\n]*\b(?:notice|notification|reminder)|\s*(?:system|harness)\s*)\s*\]/i
+
+// A prompt without the workflow harness frame, and without the indent that the
+// harness puts on the task text. Any other text stays as it is.
+export function unframe(text: string): string {
+  const frame = WORKFLOW_FRAME.exec(text) ?? FRAME_LINE.exec(text)
+  if (!frame) return text
+  const lines = text.slice(frame[0].length).split('\n')
+  const indents = lines.filter(line => line.trim()).map(line => /^\s*/.exec(line)?.[0].length ?? 0)
+  const indent = indents.length > 0 ? Math.min(...indents) : 0
+  return lines.map(line => line.slice(indent)).join('\n').trim()
+}
+
+// Whether a prompt is a notice from the harness or the system, not a request
+export function isNotice(text: string): boolean {
+  return NOTICE.test(text)
+}
+
 // The summary Claude Code writes when it compacts a conversation arrives as a
 // user message
 export function isContinuation(text: string): boolean {
@@ -97,6 +125,7 @@ export function isAsk(prompt: string): boolean {
     !text.startsWith('/') &&
     !text.startsWith('<') &&
     !isContinuation(text) &&
+    !isNotice(text) &&
     text !== NO_PROMPT &&
     !ACK.test(text) &&
     text.split(/\s+/).length >= 4

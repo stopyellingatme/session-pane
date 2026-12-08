@@ -1,12 +1,12 @@
 {
   "name": "session-pane",
-  "description": "A dense, read-only side pane for Claude Code sessions",
+  "description": "A dense side pane for Claude Code sessions that changes only its own view",
   "owner": { "name": "stopyellingatme" },
   "plugins": [
     {
       "name": "session-pane",
       "source": "./",
-      "description": "A side pane that shows the session's usage, goal, tasks, PRs, activity and turns"
+      "description": "A side pane that shows what Claude does now, what needs you, and the fleet of background runners"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "name": "session-pane",
-  "version": "0.2.1",
-  "description": "A side pane that shows the session's usage, goal, tasks, PRs, activity and turns",
+  "version": "0.3.0",
+  "description": "A side pane that shows what Claude does now, what needs you, and the fleet of background runners",
   "author": { "name": "stopyellingatme", "url": "https://github.com/stopyellingatme" },
   "homepage": "https://github.com/stopyellingatme/session-pane",
   "repository": "https://github.com/stopyellingatme/session-pane",
